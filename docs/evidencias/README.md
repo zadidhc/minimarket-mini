@@ -54,3 +54,12 @@ Donde:
 - `E3-08-pruebas-vitest.png`: ejecución real de `docker compose exec backend npm test` (y compilación TypeScript).
 - `E3-09-variabilidad-memoria.png`: comprobación de `PERSISTENCE=memory` sin escritura en PostgreSQL.
 - `E3-10-historial-commits.png`: salida de `git log --oneline` y `git status` limpio.
+
+## Evidencias de E4 (ejecución desde una clonación limpia)
+
+Corrección para que el backend arranque con `docker compose up -d --build` sin pasos manuales. Las capturas no deben mostrar el contenido de `.env` ni contraseñas.
+
+- `E4-01-clonacion-limpia-healthy.png`: `docker compose ps` con `db` y `backend` en *healthy* y `frontend` activo, después de borrar `backend/src/generated` y reconstruir.
+- `E4-02-pruebas-typecheck.png`: `docker compose exec backend npm test` (2 archivos, 7 pruebas aprobadas) y `npm run typecheck` sin errores.
+- `E4-03-modos-persistencia.png`: selección de `PrismaCatalogRepository` (por defecto) y de `MemoryCatalogRepository` (`PERSISTENCE=memory`), y conteo de categorías y productos con `scripts-prisma-read.ts`.
+- `E4-04-sistema-funcionando.png`: catálogo en `http://localhost:5173` funcionando con los datos de PostgreSQL.

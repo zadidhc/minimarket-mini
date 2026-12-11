@@ -109,23 +109,15 @@ copy .env.example .env
 docker compose up -d --build
 ```
 
-4. **Solo la primera vez después de clonar:** genera el cliente de Prisma en la carpeta del proyecto y reinicia el backend:
+> **Cliente de Prisma.** Al iniciar, el contenedor `backend` ejecuta `npx prisma generate` antes de `npm run dev` (ver `backend/Dockerfile`). Es necesario porque `compose.yaml` monta la carpeta `./backend` sobre `/app` para el desarrollo en caliente, y ese montaje oculta el cliente generado durante la construcción de la imagen (`backend/src/generated/prisma` está en `.gitignore`, por lo que no existe en una copia recién clonada). El cliente queda en `backend/src/generated/prisma` de tu carpeta local y Git lo ignora.
 
-```bash
-docker compose run --rm backend npx prisma generate
-docker compose restart backend
-docker compose up -d
-```
-
-> **¿Por qué este paso?** La imagen del backend ejecuta `npx prisma generate` durante la construcción, pero `compose.yaml` monta la carpeta `./backend` sobre `/app` para el desarrollo en caliente. Como `backend/src/generated/prisma` está en `.gitignore`, una copia recién clonada no contiene el cliente generado y el montaje lo oculta. Sin este paso, el backend falla con `Cannot find module '/app/src/generated/prisma/client.js'`, queda en estado *unhealthy* y el frontend no arranca (depende de que el backend esté sano).
-
-5. Verifica el estado de los contenedores. `minimarket-db` y `minimarket-backend` deben aparecer como **healthy** y el frontend como **Up**:
+4. Verifica el estado de los contenedores. `minimarket-db` y `minimarket-backend` deben aparecer como **healthy** y el frontend como **Up**:
 
 ```bash
 docker compose ps
 ```
 
-6. Accesos locales:
+5. Accesos locales:
    - **Frontend (React + Vite):** `http://localhost:5173`
    - **Backend Healthcheck:** `http://127.0.0.1:3000/health` (responde `{"status":"ok","service":"minimarket-backend"}`)
    - **PostgreSQL 18 (Docker):** `127.0.0.1:5434`
@@ -141,7 +133,7 @@ docker compose ps
 | Síntoma | Causa probable | Qué hacer |
 |---|---|---|
 | `failed to connect to the docker API ... dockerDesktopLinuxEngine` | Docker Desktop no está abierto o no terminó de iniciar | Abrir Docker Desktop y esperar a *Engine running* |
-| `minimarket-backend` en estado *unhealthy* | Falta el cliente Prisma generado | Ejecutar el paso 4 de la instalación |
+| `minimarket-backend` en estado *unhealthy* | Error al iniciar el backend (por ejemplo, la base de datos aún no responde o falla `prisma generate`) | Revisar `docker compose logs backend --tail 50` y volver a ejecutar `docker compose up -d` |
 | Ver los errores del backend | — | `docker compose logs backend --tail 50` |
 
 ## Comandos para pruebas y compilación
@@ -175,7 +167,7 @@ Gracias a la arquitectura hexagonal, los casos de uso (`CatalogService`) depende
 
 **Cómo se elige el adaptador.** `backend/src/config/catalogContainer.ts` lee la variable de entorno `PERSISTENCE`:
 
-- Si no está definida o vale `prisma`, usa `PrismaCatalogRepository` y exige `DATABASE_URL`.
+- Si no está definida o vale `prisma`, usa `PrismaCatalogRepository` y exige `DATABASE_URL`. Es el valor que propone `backend/.env.example`.
 - Si vale `memory`, usa `MemoryCatalogRepository` y no escribe en PostgreSQL.
 - Cualquier otro valor detiene el backend con el error `PERSISTENCE inválido`.
 
@@ -187,7 +179,15 @@ Gracias a la arquitectura hexagonal, los casos de uso (`CatalogService`) depende
 docker compose exec backend npx tsx src/scripts-prisma-read.ts
 ```
 
-> **Nota:** `backend/.env.example` incluye la variable `PERSISTENCE_DRIVER`, pero el código lee `PERSISTENCE`. `PERSISTENCE_DRIVER` no tiene efecto.
+**Comprobar qué adaptador se selecciona.** Con los contenedores levantados, este comando imprime el adaptador elegido según `PERSISTENCE` y cuántas categorías devuelve. Solo lee datos:
+
+```bash
+# Modo Prisma (por defecto): PrismaCatalogRepository y las categorías de PostgreSQL
+docker compose exec backend npx tsx -e "(async()=>{const m=await import('/app/src/config/catalogContainer.ts');const r=m.catalogRepository();console.log(r.constructor.name,(await r.categories()).length)})()"
+
+# Modo memoria: MemoryCatalogRepository y las 5 categorías definidas en el adaptador
+docker compose exec -e PERSISTENCE=memory backend npx tsx -e "(async()=>{const m=await import('/app/src/config/catalogContainer.ts');const r=m.catalogRepository();console.log(r.constructor.name,(await r.categories()).length)})()"
+```
 
 ## Limitaciones y funcionalidades no implementadas
 
