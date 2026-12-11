@@ -9,7 +9,10 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
 
-COPY tsconfig.json ./
+COPY prisma7.config.ts tsconfig.json ./
+COPY prisma ./prisma
+RUN npx prisma generate
+
 COPY src ./src
 
 EXPOSE 3000
