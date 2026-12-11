@@ -33,3 +33,9 @@ Donde:
 - `D1-02-compose-servicios.png`: terminal con `docker compose ps`.
 - `D1-03-esquema-v5.png`: comprobación del esquema V5 y sus 30 tablas y 4 vistas.
 - `D1-04-datos-prueba.png`: consulta de categorías y productos ficticios registrados.
+
+## Evidencias previstas para E1
+
+- `E1-01-backend-docker.png`: backend ejecutándose en Docker (`docker compose ps` y logs).
+- `E1-02-health.png`: respuesta correcta de `GET /health` (`HTTP 200` y JSON).
+- `E1-03-estructura-backend.png`: archivos creados en `backend/`, mostrando su ubicación y propósito.
