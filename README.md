@@ -2,7 +2,7 @@
 
 Miniproducto de Investigación Formativa correspondiente a la **Unidad IV** del curso **Diseño Detallado de Software**. El proyecto implementa un CRUD de productos para un sistema de minimarket aplicando una arquitectura de **monolito modular con arquitectura hexagonal**.
 
-> **Estado actual:** Etapa **E0 (Inicialización del proyecto)**. Estructura base, documentación inicial y repositorio Git preparados. No incluye todavía código fuente de aplicación, dependencias ni configuración de contenedores.
+> **Estado actual:** Etapa **D1 (PostgreSQL 18 con Docker Compose)**. Base de datos PostgreSQL 18 configurada en contenedor aislado (`127.0.0.1:5434:5432`) con el esquema oficial V5 (30 tablas y 4 vistas) y datos semilla ficticios. Backend y frontend siguen pendientes para etapas posteriores.
 
 ---
 
@@ -32,13 +32,44 @@ Aplicar principios de diseño detallado de software, separación de responsabili
 
 ---
 
-## Instalación *(Pendiente)*
+## Instalación
 
-> Pendiente de configuración en las siguientes etapas (creación de `compose.yaml`, `Dockerfile` e inicialización de proyectos `backend/` y `frontend/` dentro de contenedores).
+### Requisitos previos
+- **Git** y **Docker Desktop** (con Docker Compose v2/v5).
+- No es necesario instalar Node.js, Prisma ni PostgreSQL directamente en el anfitrión.
 
-## Ejecución *(Pendiente)*
+### Configuración de entorno para base de datos (Etapa D1)
+1. Copia el archivo de ejemplo [.env.example](./.env.example) a `.env` en la raíz del repositorio y define las credenciales locales:
+   - `POSTGRES_DB`
+   - `POSTGRES_USER`
+   - `POSTGRES_PASSWORD`
+2. El archivo `.env` está excluido de Git mediante [.gitignore](./.gitignore); nunca publiques contraseñas reales en el repositorio.
+3. El esquema inicial [db/init/01-schema.sql](./db/init/01-schema.sql) y el seed ficticio [db/init/02-seed.sql](./db/init/02-seed.sql) se montan en `/docker-entrypoint-initdb.d` y se ejecutan automáticamente solo cuando el volumen de datos se inicializa por primera vez.
 
-> Pendiente de implementación. Se documentarán aquí los comandos de `docker compose` para levantar el entorno completo de desarrollo y acceder al frontend, API y base de datos.
+> **Nota sobre backend y frontend:** La inicialización de `backend/` y `frontend/` y sus respectivos `Dockerfile` quedan pendientes para etapas posteriores.
+
+## Ejecución
+
+### Iniciar y verificar la base de datos PostgreSQL 18 (D1)
+```bash
+# Validar configuración de Compose
+docker compose config
+
+# Levantar únicamente el servicio de base de datos en segundo plano
+docker compose up -d db
+
+# Verificar estado y healthcheck
+docker compose ps
+```
+
+El servicio `db` queda accesible únicamente desde el equipo local en `127.0.0.1:5434` (puerto interno `5432` del contenedor), evitando conflictos con cualquier PostgreSQL instalado en el puerto `5432` de Windows.
+
+### Detener y limpiar el entorno (diferencias clave)
+- **`docker compose stop`:** Detiene los contenedores en ejecución sin eliminarlos ni borrar redes ni volúmenes. Al volver a ejecutar `docker compose up -d db` (o `docker compose start db`), el contenedor conserva exactamente los mismos datos.
+- **`docker compose down`:** Detiene y **elimina los contenedores y la red** creados por Compose, pero **conserva el volumen persistente (`minimarket_pgdata`)**. Al levantar nuevamente `db`, los datos previos permanecen intactos y `/docker-entrypoint-initdb.d` no vuelve a ejecutarse.
+- **`docker compose down -v`:** Detiene y elimina contenedores, red **y los volúmenes declarados (`minimarket_pgdata`)**, **borrando todos los datos almacenados en PostgreSQL**. Úsalo únicamente cuando necesites reiniciar la base de datos desde cero y volver a ejecutar `01-schema.sql` y `02-seed.sql`.
+
+> **Pendiente para etapas posteriores:** Comandos de `docker compose` para levantar el backend Express y el frontend React + Vite.
 
 ## Pruebas *(Pendiente)*
 

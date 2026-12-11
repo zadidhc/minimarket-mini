@@ -11,7 +11,7 @@ E<etapa>-<orden>-<descripcion-corta>.png
 ```
 
 Donde:
-- `E<etapa>`: identificador de la etapa (por ejemplo, `E0`, `E1`, `E2`, etc.).
+- `E<etapa>` / `D<etapa>`: identificador de la etapa (por ejemplo, `E0`, `D1`, `E1`, `E2`, etc.).
 - `<orden>`: número correlativo de dos dígitos (`01`, `02`, `03`, ...).
 - `<descripcion-corta>`: resumen en minúsculas y separado por guiones (`entorno-versiones`, `estructura-repositorio`, `primer-commit`).
 
@@ -26,3 +26,10 @@ Donde:
 - `E0-01-entorno-versiones.png`: versiones de Git y Docker, y herramientas locales opcionales.
 - `E0-02-estructura-repositorio.png`: árbol de carpetas inicial del repositorio.
 - `E0-03-primer-commit.png`: información y estado del primer commit (`git status` y `git log`).
+
+## Evidencias previstas para D1
+
+- `D1-01-docker-postgresql.png`: Docker Desktop con el contenedor PostgreSQL funcionando.
+- `D1-02-compose-servicios.png`: terminal con `docker compose ps`.
+- `D1-03-esquema-v5.png`: comprobación del esquema V5 y sus 30 tablas y 4 vistas.
+- `D1-04-datos-prueba.png`: consulta de categorías y productos ficticios registrados.
