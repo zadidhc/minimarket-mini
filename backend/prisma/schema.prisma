@@ -1,0 +1,493 @@
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model batches {
+  id                   BigInt                 @id @default(autoincrement())
+  inventory_id         BigInt
+  batch_code           String                 @db.VarChar(100)
+  expiration_date      DateTime               @db.Date
+  quantity_available   Decimal                @default(0) @db.Decimal(7, 3)
+  inventories          inventories            @relation(fields: [inventory_id], references: [id], onUpdate: NoAction)
+  inventory_movements  inventory_movements[]
+  stock_receipt_items  stock_receipt_items[]
+  stock_transfer_items stock_transfer_items[]
+
+  @@unique([inventory_id, batch_code, expiration_date])
+  @@unique([inventory_id, id])
+  @@index([inventory_id, expiration_date, id], map: "idx_batches_fefo", where: raw("(quantity_available > (0)::numeric)"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model branches {
+  id                                                              BigInt            @id @default(autoincrement())
+  business_id                                                     BigInt
+  code                                                            String            @db.VarChar(30)
+  name                                                            String            @db.VarChar(120)
+  address                                                         String
+  phone                                                           String?           @db.VarChar(15)
+  status                                                          String            @default("ACTIVA") @db.VarChar(12)
+  ubigeo_code                                                     String?           @db.VarChar(6)
+  establishment_code                                              String?           @db.VarChar(4)
+  tax_configuration                                               String            @default("GENERAL") @db.VarChar(40)
+  businesses                                                      businesses        @relation(fields: [business_id], references: [id], onUpdate: NoAction)
+  districts                                                       districts?        @relation(fields: [ubigeo_code], references: [code], onDelete: NoAction, onUpdate: NoAction, map: "branches_ubigeo_district_fk")
+  cash_registers                                                  cash_registers[]
+  inventories                                                     inventories[]
+  stock_receipts                                                  stock_receipts[]
+  stock_transfers_stock_transfers_destination_branch_idTobranches stock_transfers[] @relation("stock_transfers_destination_branch_idTobranches")
+  stock_transfers_stock_transfers_origin_branch_idTobranches      stock_transfers[] @relation("stock_transfers_origin_branch_idTobranches")
+  users                                                           users[]
+
+  @@unique([business_id, code])
+  @@unique([business_id, id])
+  @@index([business_id], map: "idx_branches_business_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model businesses {
+  id          BigInt     @id @default(autoincrement())
+  trade_name  String     @db.VarChar(150)
+  legal_name  String     @db.VarChar(200)
+  ruc         String     @unique @db.VarChar(11)
+  logo_url    String?
+  phone       String?    @db.VarChar(15)
+  email       String?    @db.VarChar(150)
+  tax_address String?
+  tax_regime  String     @db.VarChar(10)
+  branches    branches[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model cash_registers {
+  id          BigInt       @id @default(autoincrement())
+  branch_id   BigInt
+  code        String       @db.VarChar(30)
+  name        String       @db.VarChar(100)
+  status      String       @default("ACTIVA") @db.VarChar(12)
+  branches    branches     @relation(fields: [branch_id], references: [id], onUpdate: NoAction)
+  cash_shifts cash_shifts?
+
+  @@unique([branch_id, code])
+  @@index([branch_id], map: "idx_cash_registers_branch_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model cash_shifts {
+  id               BigInt         @id @default(autoincrement())
+  cash_register_id BigInt         @unique(map: "uq_cash_shifts_one_open_per_register", where: raw("(closed_at IS NULL)"))
+  user_id          BigInt         @unique(map: "uq_cash_shifts_one_open_per_user", where: raw("(closed_at IS NULL)"))
+  opened_at        DateTime       @default(now()) @db.Timestamptz(6)
+  closed_at        DateTime?      @db.Timestamptz(6)
+  opening_cash     Decimal        @default(0) @db.Decimal(10, 2)
+  counted_cash     Decimal?       @db.Decimal(10, 2)
+  cash_registers   cash_registers @relation(fields: [cash_register_id], references: [id], onUpdate: NoAction)
+  users            users          @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+  sales            sales[]
+
+  @@index([cash_register_id, opened_at(sort: Desc)], map: "idx_cash_shifts_register_opened_at")
+  @@index([user_id], map: "idx_cash_shifts_user_id")
+}
+
+model categories {
+  id                  BigInt                @id @default(autoincrement())
+  name                String                @unique @db.VarChar(100)
+  description         String?
+  products            products[]
+  supplier_categories supplier_categories[]
+}
+
+model customers {
+  id              BigInt  @id @default(autoincrement())
+  document_type   String  @db.VarChar(15)
+  document_number String  @db.VarChar(20)
+  legal_name      String  @db.VarChar(200)
+  phone           String? @db.VarChar(15)
+  email           String? @db.VarChar(150)
+  sales           sales[]
+
+  @@unique([document_type, document_number])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model departments {
+  code      String      @id @db.VarChar(2)
+  name      String      @db.VarChar(100)
+  provinces provinces[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model districts {
+  code          String     @id @db.VarChar(6)
+  province_code String     @db.VarChar(4)
+  name          String     @db.VarChar(100)
+  branches      branches[]
+  provinces     provinces  @relation(fields: [province_code], references: [code], onUpdate: NoAction, map: "districts_province_fk")
+
+  @@index([province_code])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model inventories {
+  id                  BigInt                @id @default(autoincrement())
+  branch_id           BigInt
+  product_id          BigInt
+  quantity_on_hand    Decimal               @default(0) @db.Decimal(7, 3)
+  minimum_stock       Decimal               @default(0) @db.Decimal(7, 3)
+  batches             batches[]
+  branches            branches              @relation(fields: [branch_id], references: [id], onUpdate: NoAction)
+  products            products              @relation(fields: [product_id], references: [id], onUpdate: NoAction)
+  inventory_movements inventory_movements[]
+
+  @@unique([branch_id, product_id])
+  @@index([product_id], map: "idx_inventories_product_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model inventory_movements {
+  id                     BigInt                @id @default(autoincrement())
+  inventory_id           BigInt
+  batch_id               BigInt?
+  user_id                BigInt
+  occurred_at            DateTime              @default(now()) @db.Timestamptz(6)
+  movement_type          String                @db.VarChar(10)
+  quantity               Decimal               @db.Decimal(7, 3)
+  reason                 String                @db.VarChar(50)
+  sale_item_id           BigInt?
+  stock_receipt_item_id  BigInt?
+  stock_transfer_item_id BigInt?
+  batches                batches?              @relation(fields: [inventory_id, batch_id], references: [inventory_id, id], onUpdate: NoAction, map: "fk_inventory_movements_batch_inventory")
+  inventories            inventories           @relation(fields: [inventory_id], references: [id], onUpdate: NoAction)
+  sale_items             sale_items?           @relation(fields: [sale_item_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "inventory_movements_sale_item_id_fk")
+  stock_receipt_items    stock_receipt_items?  @relation(fields: [stock_receipt_item_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "inventory_movements_stock_receipt_item_id_fk")
+  stock_transfer_items   stock_transfer_items? @relation(fields: [stock_transfer_item_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "inventory_movements_stock_transfer_item_id_fk")
+  users                  users                 @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@index([batch_id], map: "idx_inventory_movements_batch_id", where: raw("(batch_id IS NOT NULL)"))
+  @@index([inventory_id, occurred_at(sort: Desc)], map: "idx_inventory_movements_inventory_date")
+  @@index([sale_item_id], map: "idx_inventory_movements_sale_item_id", where: raw("(sale_item_id IS NOT NULL)"))
+  @@index([stock_receipt_item_id], map: "idx_inventory_movements_stock_receipt_item_id", where: raw("(stock_receipt_item_id IS NOT NULL)"))
+  @@index([stock_transfer_item_id], map: "idx_inventory_movements_stock_transfer_item_id", where: raw("(stock_transfer_item_id IS NOT NULL)"))
+  @@index([user_id], map: "idx_inventory_movements_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model payments {
+  id             BigInt   @id @default(autoincrement())
+  sale_id        BigInt
+  amount         Decimal  @db.Decimal(10, 2)
+  payment_method String   @db.VarChar(15)
+  occurred_at    DateTime @default(now()) @db.Timestamptz(6)
+  cash_received  Decimal? @db.Decimal(10, 2)
+  sales          sales    @relation(fields: [sale_id], references: [id], onUpdate: NoAction)
+
+  @@index([sale_id], map: "idx_payments_sale_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model permission_role {
+  permission_id BigInt
+  role_id       BigInt
+  permissions   permissions @relation(fields: [permission_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  roles         roles       @relation(fields: [role_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+
+  @@id([permission_id, role_id])
+  @@index([role_id], map: "idx_permission_role_role_id")
+}
+
+model permissions {
+  id              BigInt            @id @default(autoincrement())
+  name            String            @unique @db.VarChar(100)
+  description     String?
+  permission_role permission_role[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model products {
+  id                      BigInt                 @id @default(autoincrement())
+  category_id             BigInt
+  code                    String                 @unique @db.VarChar(50)
+  barcode                 String?                @unique @db.VarChar(20)
+  name                    String                 @db.VarChar(160)
+  description             String?
+  unit_of_measure         String                 @default("NIU") @db.VarChar(12)
+  sale_price              Decimal                @db.Decimal(6, 2)
+  promotional_price       Decimal?               @db.Decimal(6, 2)
+  promotion_start_at      DateTime?              @db.Timestamptz(6)
+  promotion_end_at        DateTime?              @db.Timestamptz(6)
+  image_url               String?
+  status                  String                 @default("ACTIVO") @db.VarChar(12)
+  tracks_expiration       Boolean                @default(false)
+  default_vat_affectation String                 @default("GRAVADO") @db.VarChar(15)
+  inventories             inventories[]
+  categories              categories             @relation(fields: [category_id], references: [id], onUpdate: NoAction)
+  sale_items              sale_items[]
+  stock_receipt_items     stock_receipt_items[]
+  stock_transfer_items    stock_transfer_items[]
+
+  @@index([category_id], map: "idx_products_category_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model provinces {
+  code            String      @id @db.VarChar(4)
+  department_code String      @db.VarChar(2)
+  name            String      @db.VarChar(100)
+  districts       districts[]
+  departments     departments @relation(fields: [department_code], references: [code], onUpdate: NoAction, map: "provinces_department_fk")
+
+  @@index([department_code])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model receipt_documents {
+  id                    BigInt                  @id @default(autoincrement())
+  receipt_id            BigInt                  @unique(map: "uq_receipt_documents_one_current", where: raw("(is_current = true)"))
+  receipt_series_id     BigInt
+  number                BigInt
+  issued_at             DateTime                @default(now()) @db.Timestamptz(6)
+  status                String                  @default("PENDIENTE") @db.VarChar(32)
+  xml_reference         String?
+  xml_sha256            String?                 @db.VarChar(64)
+  is_current            Boolean                 @default(true)
+  receipts              receipts                @relation(fields: [receipt_id], references: [id], onUpdate: NoAction)
+  receipt_series        receipt_series          @relation(fields: [receipt_series_id], references: [id], onUpdate: NoAction, map: "receipt_documents_receipt_series_id_fk")
+  receipt_send_attempts receipt_send_attempts[]
+
+  @@unique([receipt_series_id, number], map: "receipt_documents_identity_uq")
+  @@index([receipt_id], map: "idx_receipt_documents_receipt_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model receipt_send_attempts {
+  id                   BigInt            @id @default(autoincrement())
+  receipt_document_id  BigInt
+  attempt_number       Int
+  sent_at              DateTime          @default(now()) @db.Timestamptz(6)
+  responded_at         DateTime?         @db.Timestamptz(6)
+  channel              String?           @db.VarChar(30)
+  communication_status String            @db.VarChar(25)
+  response_status      String?           @db.VarChar(32)
+  response_code        String?           @db.VarChar(50)
+  response_message     String?
+  ticket               String?           @db.VarChar(120)
+  request_sha256       String?           @db.VarChar(64)
+  cdr_reference        String?
+  receipt_documents    receipt_documents @relation(fields: [receipt_document_id], references: [id], onUpdate: NoAction)
+
+  @@unique([receipt_document_id, attempt_number], map: "receipt_send_attempts_document_number_uq")
+  @@index([receipt_document_id], map: "idx_receipt_send_attempts_document_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model receipt_series {
+  id                BigInt              @id @default(autoincrement())
+  branch_id         BigInt
+  receipt_type      String              @db.VarChar(12)
+  series            String              @db.VarChar(4)
+  last_number       BigInt              @default(0)
+  is_active         Boolean             @default(true)
+  receipt_documents receipt_documents[]
+
+  @@unique([branch_id, receipt_type], map: "receipt_series_branch_type_uq")
+  @@unique([receipt_type, series], map: "receipt_series_type_series_uq")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model receipts {
+  id                BigInt             @id @default(autoincrement())
+  sale_id           BigInt             @unique
+  receipt_documents receipt_documents?
+  sales             sales              @relation(fields: [sale_id], references: [id], onUpdate: NoAction)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model roles {
+  id              BigInt            @id @default(autoincrement())
+  name            String            @unique @db.VarChar(80)
+  description     String?
+  status          String            @default("ACTIVO") @db.VarChar(12)
+  permission_role permission_role[]
+  users           users[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model sale_items {
+  id                  BigInt                @id @default(autoincrement())
+  sale_id             BigInt
+  product_id          BigInt
+  quantity            Decimal               @db.Decimal(7, 3)
+  unit_price          Decimal               @db.Decimal(6, 2)
+  unit_discount       Decimal               @default(0) @db.Decimal(6, 2)
+  vat_affectation     String                @db.VarChar(15)
+  vat_rate            Decimal               @db.Decimal(5, 2)
+  inventory_movements inventory_movements[]
+  products            products              @relation(fields: [product_id], references: [id], onUpdate: NoAction)
+  sales               sales                 @relation(fields: [sale_id], references: [id], onUpdate: NoAction)
+
+  @@index([product_id], map: "idx_sale_items_product_id")
+  @@index([sale_id], map: "idx_sale_items_sale_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model sales {
+  id            BigInt       @id @default(autoincrement())
+  cash_shift_id BigInt
+  customer_id   BigInt?
+  number        BigInt       @unique @default(autoincrement())
+  occurred_at   DateTime     @default(now()) @db.Timestamptz(6)
+  status        String       @default("PENDIENTE") @db.VarChar(12)
+  payments      payments[]
+  receipts      receipts?
+  sale_items    sale_items[]
+  cash_shifts   cash_shifts  @relation(fields: [cash_shift_id], references: [id], onUpdate: NoAction)
+  customers     customers?   @relation(fields: [customer_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+
+  @@index([customer_id], map: "idx_sales_customer_id")
+  @@index([occurred_at(sort: Desc)], map: "idx_sales_occurred_at")
+  @@index([cash_shift_id], map: "idx_sales_shift_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model stock_receipt_items {
+  id                  BigInt                @id @default(autoincrement())
+  stock_receipt_id    BigInt
+  product_id          BigInt
+  batch_id            BigInt?
+  quantity            Decimal               @db.Decimal(7, 3)
+  unit_cost           Decimal               @db.Decimal(7, 4)
+  inventory_movements inventory_movements[]
+  batches             batches?              @relation(fields: [batch_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  products            products              @relation(fields: [product_id], references: [id], onUpdate: NoAction)
+  stock_receipts      stock_receipts        @relation(fields: [stock_receipt_id], references: [id], onUpdate: NoAction)
+
+  @@index([batch_id], map: "idx_stock_receipt_items_batch_id")
+  @@index([product_id], map: "idx_stock_receipt_items_product_id")
+  @@index([stock_receipt_id], map: "idx_stock_receipt_items_receipt_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model stock_receipts {
+  id                  BigInt                @id @default(autoincrement())
+  branch_id           BigInt
+  supplier_id         BigInt
+  user_id             BigInt
+  received_at         DateTime              @default(now()) @db.Timestamptz(6)
+  document_type       String?               @db.VarChar(40)
+  document_number     String?               @db.VarChar(50)
+  notes               String?
+  status              String                @default("PENDIENTE") @db.VarChar(12)
+  confirmed_at        DateTime?             @db.Timestamptz(6)
+  stock_receipt_items stock_receipt_items[]
+  branches            branches              @relation(fields: [branch_id], references: [id], onUpdate: NoAction)
+  suppliers           suppliers             @relation(fields: [supplier_id], references: [id], onUpdate: NoAction)
+  users               users                 @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@index([branch_id, received_at(sort: Desc)], map: "idx_stock_receipts_branch_date")
+  @@index([supplier_id], map: "idx_stock_receipts_supplier_id")
+  @@index([user_id], map: "idx_stock_receipts_user_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model stock_transfer_items {
+  id                  BigInt                @id @default(autoincrement())
+  stock_transfer_id   BigInt
+  product_id          BigInt
+  batch_id            BigInt?
+  quantity            Decimal               @db.Decimal(7, 3)
+  inventory_movements inventory_movements[]
+  batches             batches?              @relation(fields: [batch_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  products            products              @relation(fields: [product_id], references: [id], onUpdate: NoAction)
+  stock_transfers     stock_transfers       @relation(fields: [stock_transfer_id], references: [id], onUpdate: NoAction)
+
+  @@index([batch_id], map: "idx_stock_transfer_items_batch_id")
+  @@index([product_id], map: "idx_stock_transfer_items_product_id")
+  @@index([stock_transfer_id], map: "idx_stock_transfer_items_transfer_id")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model stock_transfers {
+  id                                                       BigInt                 @id @default(autoincrement())
+  origin_branch_id                                         BigInt
+  destination_branch_id                                    BigInt
+  user_id                                                  BigInt
+  occurred_at                                              DateTime               @default(now()) @db.Timestamptz(6)
+  reason                                                   String?                @db.VarChar(50)
+  status                                                   String                 @default("PENDIENTE") @db.VarChar(15)
+  notes                                                    String?
+  stock_transfer_items                                     stock_transfer_items[]
+  branches_stock_transfers_destination_branch_idTobranches branches               @relation("stock_transfers_destination_branch_idTobranches", fields: [destination_branch_id], references: [id], onUpdate: NoAction)
+  branches_stock_transfers_origin_branch_idTobranches      branches               @relation("stock_transfers_origin_branch_idTobranches", fields: [origin_branch_id], references: [id], onUpdate: NoAction)
+  users                                                    users                  @relation(fields: [user_id], references: [id], onUpdate: NoAction)
+
+  @@index([destination_branch_id], map: "idx_stock_transfers_destination_branch_id")
+  @@index([origin_branch_id], map: "idx_stock_transfers_origin_branch_id")
+  @@index([user_id], map: "idx_stock_transfers_user_id")
+}
+
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model supplier_categories {
+  supplier_id BigInt
+  category_id BigInt
+  categories  categories @relation(fields: [category_id], references: [id], onUpdate: NoAction, map: "supplier_categories_category_fk")
+  suppliers   suppliers  @relation(fields: [supplier_id], references: [id], onUpdate: NoAction, map: "supplier_categories_supplier_fk")
+
+  @@id([supplier_id, category_id])
+  @@index([category_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model suppliers {
+  id                        BigInt                @id @default(autoincrement())
+  ruc                       String                @unique @db.VarChar(11)
+  legal_name                String                @db.VarChar(200)
+  phone                     String?               @db.VarChar(15)
+  email                     String?               @db.VarChar(150)
+  address                   String?
+  legal_representative_name String                @db.VarChar(160)
+  stock_receipts            stock_receipts[]
+  supplier_categories       supplier_categories[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
+model users {
+  id                  BigInt                @id @default(autoincrement())
+  branch_id           BigInt
+  role_id             BigInt
+  username            String                @unique @db.VarChar(30)
+  name                String                @db.VarChar(60)
+  last_name           String                @db.VarChar(100)
+  phone               String?               @db.VarChar(15)
+  status              String                @default("ACTIVO") @db.VarChar(12)
+  password_hash       String
+  created_by_user_id  BigInt?
+  cash_shifts         cash_shifts?
+  inventory_movements inventory_movements[]
+  stock_receipts      stock_receipts[]
+  stock_transfers     stock_transfers[]
+  branches            branches              @relation(fields: [branch_id], references: [id], onUpdate: NoAction)
+  users               users?                @relation("usersTousers", fields: [created_by_user_id], references: [id], onDelete: Restrict, onUpdate: NoAction, map: "users_created_by_user_id_fk")
+  other_users         users[]               @relation("usersTousers")
+  roles               roles                 @relation(fields: [role_id], references: [id], onUpdate: NoAction)
+
+  @@index([branch_id], map: "idx_users_branch_id")
+  @@index([created_by_user_id], map: "idx_users_created_by_user_id")
+  @@index([role_id], map: "idx_users_role_id")
+}
