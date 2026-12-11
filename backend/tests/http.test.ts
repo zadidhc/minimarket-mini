@@ -2,6 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createApp } from '../src/app.js';
 import { MemoryCatalogRepository } from '../src/modules/catalog/infrastructure/persistence/MemoryCatalogRepository.js';
+import { createTestAuth, TEST_USER } from './helpers/auth.js';
 
 describe('API HTTP de catálogo', () => {
   const servers: Array<{ close: () => void }> = [];
@@ -14,7 +15,7 @@ describe('API HTTP de catálogo', () => {
 
   async function startTestServer() {
     const repo = new MemoryCatalogRepository();
-    const app = createApp(repo);
+    const app = createApp(repo, await createTestAuth());
     const server = await new Promise<ReturnType<typeof app.listen>>((resolve) => {
       const s = app.listen(0, '127.0.0.1', () => resolve(s));
     });
@@ -30,14 +31,26 @@ describe('API HTTP de catálogo', () => {
     expect(healthRes.status).toBe(200);
     expect(await healthRes.json()).toEqual({ status: 'ok', service: 'minimarket-backend' });
 
-    const catsRes = await fetch(`${baseUrl}/api/categories`);
+    const anonymousRes = await fetch(`${baseUrl}/api/categories`);
+    expect(anonymousRes.status).toBe(401);
+
+    const loginRes = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(TEST_USER),
+    });
+    expect(loginRes.status).toBe(200);
+    const { token } = (await loginRes.json()) as { token: string };
+    const auth = `Bearer ${token}`;
+
+    const catsRes = await fetch(`${baseUrl}/api/categories`, { headers: { Authorization: auth } });
     expect(catsRes.status).toBe(200);
     const cats = (await catsRes.json()) as Array<{ id: string; name: string }>;
     expect(cats).toHaveLength(5);
 
     const invalidRes = await fetch(`${baseUrl}/api/products`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: auth },
       body: JSON.stringify({
         categoryId: '1',
         name: '',
@@ -51,7 +64,7 @@ describe('API HTTP de catálogo', () => {
 
     const createRes = await fetch(`${baseUrl}/api/products`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: auth },
       body: JSON.stringify({
         categoryId: '3',
         name: 'Fideos Spaghetti 500 g',
@@ -73,7 +86,7 @@ describe('API HTTP de catálogo', () => {
 
     const updateRes = await fetch(`${baseUrl}/api/products/${created.id}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: auth },
       body: JSON.stringify({
         categoryId: '2',
         name: 'Fideos Editados',
@@ -95,13 +108,13 @@ describe('API HTTP de catálogo', () => {
 
     const disableRes = await fetch(`${baseUrl}/api/products/${created.id}/status`, {
       method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', Authorization: auth },
       body: JSON.stringify({ status: 'INACTIVO' }),
     });
     expect(disableRes.status).toBe(200);
     expect(((await disableRes.json()) as { status: string }).status).toBe('INACTIVO');
 
-    const notFoundRes = await fetch(`${baseUrl}/api/products/999999`);
+    const notFoundRes = await fetch(`${baseUrl}/api/products/999999`, { headers: { Authorization: auth } });
     expect(notFoundRes.status).toBe(404);
   });
 });
