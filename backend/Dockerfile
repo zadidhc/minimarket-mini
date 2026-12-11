@@ -17,4 +17,6 @@ COPY src ./src
 
 EXPOSE 3000
 
-CMD ["npm", "run", "dev"]
+# compose.yaml monta ./backend sobre /app para desarrollo en caliente. Ese montaje oculta el cliente
+# generado arriba (src/generated/prisma está en .gitignore), así que se vuelve a generar al iniciar.
+CMD ["sh", "-c", "npx prisma generate && npm run dev"]
