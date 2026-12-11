@@ -13,6 +13,7 @@ const PRODUCTS_PATH = '/productos';
 export default function Root() {
   const [session, setSession] = useState<Session | null>(() => loadSession());
   const [notice, setNotice] = useState('');
+  const [welcome, setWelcome] = useState('');
   const [pathname, setPathname] = useState(() => window.location.pathname);
 
   const navigate = (target: string, replace = false) => {
@@ -55,6 +56,7 @@ export default function Root() {
   const login = (next: Session) => {
     saveSession(next);
     setNotice('');
+    setWelcome(`¡Hola, ${next.user.fullName.split(' ')[0]}! Iniciaste sesión correctamente.`);
     setSession(next);
     navigate(PRODUCTS_PATH);
   };
@@ -72,5 +74,5 @@ export default function Root() {
     }
   };
 
-  return session ? <App user={session.user} onLogout={logout} /> : <LoginPage notice={notice} onLogin={login} />;
+  return session ? <App user={session.user} onLogout={logout} welcome={welcome} /> : <LoginPage notice={notice} onLogin={login} />;
 }
