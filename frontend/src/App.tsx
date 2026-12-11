@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
 import {ConfirmDialog} from './components/ui/ConfirmDialog';
+import {authHeader,notifySessionExpired,type SessionUser} from './auth/session';
 
 type Category={id:string;name:string};
 type TaxType='GRAVADO'|'EXONERADO'|'INAFECTO';
@@ -12,7 +13,7 @@ const initial:FormData={categoryId:'',name:'',description:'',barcode:'',unitOfMe
 const units=[{id:'NIU',name:'Unidad',help:'Productos por pieza, botella, bolsa o paquete.'},{id:'KGM',name:'Kilogramo',help:'Productos vendidos por peso en kg.'},{id:'GRM',name:'Gramo',help:'Productos vendidos por peso en g.'},{id:'LTR',name:'Litro',help:'Productos vendidos por volumen en L.'},{id:'MLT',name:'Mililitro',help:'Productos vendidos por volumen en mL.'}];
 const money=(v:number)=>`S/ ${v.toFixed(2)}`;
 const toLocal=(iso:string|null)=>{if(!iso)return '';const d=new Date(iso);return Number.isNaN(d.valueOf())?'':new Date(d.getTime()-d.getTimezoneOffset()*60000).toISOString().slice(0,16)};
-const api=async<T,>(path:string,init?:RequestInit):Promise<T>=>{const r=await fetch(`/api${path}`,{...init,headers:{'Content-Type':'application/json',...init?.headers}});const t=await r.text();let d:{error?:string};try{d=JSON.parse(t)}catch{d={error:t}}if(!r.ok)throw new Error(d.error||`No se pudo completar la operación (HTTP ${r.status}).`);return d as T};
+const api=async<T,>(path:string,init?:RequestInit):Promise<T>=>{const r=await fetch(`/api${path}`,{...init,headers:{'Content-Type':'application/json',...authHeader(),...init?.headers}});if(r.status===401){notifySessionExpired();throw new Error('Tu sesión expiró. Vuelve a iniciar sesión.')}const t=await r.text();let d:{error?:string};try{d=JSON.parse(t)}catch{d={error:t}}if(!r.ok)throw new Error(d.error||`No se pudo completar la operación (HTTP ${r.status}).`);return d as T};
 const isPrice=(x:string)=>/^\d+(\.\d{1,2})?$/.test(x.trim())&&Number(x)>0&&Number(x)<=9999.99;
 function validate(f:FormData,promo:boolean):Errors{
  const e:Errors={};
@@ -59,7 +60,8 @@ function Field({id,label,required=false,hint,error,children,full=false}:{id:Fiel
 }
 const promotionNow=(p:Product)=>p.promotionalPrice!=null&&!!p.promotionStartAt&&!!p.promotionEndAt&&Date.now()>=new Date(p.promotionStartAt).getTime()&&Date.now()<=new Date(p.promotionEndAt).getTime();
 
-export default function App(){
+export default function App({user,onLogout}:{user:SessionUser;onLogout:()=>void}){
+ const [confirmLogout,setConfirmLogout]=useState(false);
  const [cats,setCats]=useState<Category[]>([]);const [items,setItems]=useState<Product[]>([]);const [total,setTotal]=useState(0);
  const [query,setQuery]=useState('');const [searchTerm,setSearchTerm]=useState('');const [cat,setCat]=useState('');const [status,setStatus]=useState('ACTIVO');const [page,setPage]=useState(1);
  const [editing,setEditing]=useState<Product|null>(null);const [form,setForm]=useState<FormData>(initial);const [promo,setPromo]=useState(false);const [screen,setScreen]=useState<'list'|'form'>('list');
@@ -105,7 +107,7 @@ export default function App(){
  const buttonActions=(p:Product)=> <div className="table-actions"><button type="button" className="btn-edit" onClick={()=>edit(p)} aria-label={`Editar ${p.name}`}><Icon name="edit"/> Editar</button><button type="button" className={p.status==='ACTIVO'?'btn-disable':'btn-reactivate'} onClick={()=>changeStatus(p)} aria-label={`${p.status==='ACTIVO'?'Desactivar':'Reactivar'} ${p.name}`}><Icon name={p.status==='ACTIVO'?'archive':'restore'}/> {p.status==='ACTIVO'?'Desactivar':'Reactivar'}</button></div>;
  return <>
   <a href="#contenido" className="skip">Saltar al contenido</a>
-  <header className="head"><div className="container brand-row"><strong className="brand"><span className="brand-mark">▣</span> Minimarket</strong><span className="brand-section">Administración del catálogo</span></div></header>
+  <header className="head"><div className="container brand-row"><strong className="brand"><span className="brand-mark">▣</span> Minimarket</strong><span className="brand-section">Administración del catálogo</span><div className="session-box"><span className="session-user">{user.fullName} <span className="muted">({user.username})</span></span><button type="button" className="btn-cancel btn-logout" onClick={()=>setConfirmLogout(true)}>Cerrar sesión</button></div></div></header>
   <main id="contenido" className="container main-content" tabIndex={-1}>
    {message&&<div className="notice" role="status"><span><Icon name="check"/> {message}</span><button type="button" className="btn-close" onClick={()=>setMessage('')} aria-label="Cerrar mensaje"><Icon name="x"/></button></div>}
    {error&&<div className="alert" role="alert"><span><Icon name="info"/> {error}</span><button type="button" className="btn-close" onClick={()=>setError('')} aria-label="Cerrar error"><Icon name="x"/></button></div>}
@@ -155,6 +157,15 @@ export default function App(){
    loading={disabling}
    onCancel={()=>{if(!disabling)setConfirmDisable(null)}}
    onConfirm={confirmDisableProduct}
+  />
+  <ConfirmDialog
+   open={confirmLogout}
+   title="Cerrar sesión"
+   message="¿Quieres cerrar sesión? Los cambios que no hayas guardado en el formulario se perderán."
+   confirmLabel="Cerrar sesión"
+   cancelLabel="Cancelar"
+   onCancel={()=>setConfirmLogout(false)}
+   onConfirm={()=>{setConfirmLogout(false);onLogout()}}
   />
  </>;
 }

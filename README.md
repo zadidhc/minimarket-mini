@@ -8,6 +8,8 @@ Miniproducto de Investigación Formativa correspondiente a la **Unidad IV** del 
 
 El sistema permite administrar el catálogo de productos del minimarket:
 
+- Iniciar y cerrar sesión con un usuario registrado en la base de datos. Sin sesión no se puede consultar ni modificar el catálogo.
+
 - Consultar categorías y listar productos con paginación, búsqueda por nombre/código/código de barras y filtros por categoría y estado (`ACTIVO`, `INACTIVO`, `TODOS`).
 - Registrar nuevos productos con generación automática y correlativa del código interno por prefijo de categoría (`ABA`, `BEB`, `LAC`, `SNK`, `LIM`), protegida frente a concurrencia.
 - Editar productos manteniendo su código interno aunque se cambie la categoría, y protegiendo el campo `Controlar vencimiento por lote` (`tracksExpiration`) cuando el producto ya tiene existencias o movimientos en la base de datos.
@@ -38,32 +40,50 @@ minimarket-mini/
 │   │   ├── app.ts                      # Composición Express, /health y middlewares
 │   │   ├── server.ts                   # Punto de entrada HTTP
 │   │   ├── scripts-prisma-read.ts      # Script auxiliar: cuenta categorías y productos vía Prisma
+│   │   ├── scripts-create-admin.ts     # Script: crea el primer usuario administrador
 │   │   ├── generated/prisma/           # Cliente Prisma generado (no versionado; ver instalación)
 │   │   ├── config/
 │   │   │   ├── env.ts                  # Lectura y validación de variables
-│   │   │   └── catalogContainer.ts     # Selección Prisma / memoria
+│   │   │   ├── catalogContainer.ts     # Selección Prisma / memoria del catálogo
+│   │   │   └── authContainer.ts        # Selección Prisma / memoria del login y secreto de firma
 │   │   ├── shared/http/
 │   │   │   └── error-handler.ts        # Manejo transversal de errores HTTP
-│   │   └── modules/catalog/
-│   │       ├── domain/Product.ts       # Entidades, invariantes y prefijos
-│   │       ├── application/
-│   │       │   ├── ports/CatalogRepository.ts
-│   │       │   └── use-cases/CatalogService.ts
-│   │       └── infrastructure/
-│   │           ├── http/catalogRoutes.ts
-│   │           └── persistence/
-│   │               ├── MemoryCatalogRepository.ts
-│   │               └── PrismaCatalogRepository.ts
+│   │   └── modules/
+│   │       ├── auth/                   # Módulo de inicio de sesión (misma estructura hexagonal)
+│   │       │   ├── domain/User.ts      # Usuario autenticado, reglas y AuthError
+│   │       │   ├── application/
+│   │       │   │   ├── ports/          # UserRepository, PasswordHasher, TokenService
+│   │       │   │   └── use-cases/AuthService.ts
+│   │       │   └── infrastructure/
+│   │       │       ├── http/authRoutes.ts        # /api/auth/* y middleware requireAuth
+│   │       │       ├── persistence/              # PrismaUserRepository, MemoryUserRepository
+│   │       │       └── security/                 # ScryptPasswordHasher, HmacTokenService
+│   │       └── catalog/
+│   │           ├── domain/Product.ts   # Entidades, invariantes y prefijos
+│   │           ├── application/
+│   │           │   ├── ports/CatalogRepository.ts
+│   │           │   └── use-cases/CatalogService.ts
+│   │           └── infrastructure/
+│   │               ├── http/catalogRoutes.ts
+│   │               └── persistence/
+│   │                   ├── MemoryCatalogRepository.ts
+│   │                   └── PrismaCatalogRepository.ts
 │   └── tests/
+│       ├── auth.test.ts                # Pruebas del login: hash, token, servicio y API
 │       ├── catalog.test.ts             # Pruebas unitarias de dominio y servicio
-│       └── http.test.ts                # Prueba de integración HTTP en memoria
+│       ├── http.test.ts                # Prueba de integración HTTP en memoria (con sesión)
+│       └── helpers/auth.ts             # AuthService en memoria para las pruebas
 ├── frontend/
 │   ├── Dockerfile
 │   ├── index.html                      # Documento HTML base de Vite
 │   ├── vite.config.ts                  # Proxy /api -> http://backend:3000
 │   └── src/
 │       ├── main.tsx                    # Punto de entrada de React
+│       ├── Root.tsx                    # Muestra el login o el catálogo según la sesión
+│       ├── auth/session.ts             # Sesión en sessionStorage y cabecera Authorization
 │       ├── App.tsx                     # Listado, filtros, tarjetas y formulario
+│       ├── components/auth/
+│       │   └── LoginPage.tsx           # Pantalla de inicio de sesión
 │       ├── components/ui/
 │       │   └── ConfirmDialog.tsx       # Modal reutilizable de confirmación
 │       └── styles.css                  # Estilos responsive y accesibilidad
@@ -82,7 +102,7 @@ minimarket-mini/
 
 ### Componente `ConfirmDialog`
 
-`frontend/src/components/ui/ConfirmDialog.tsx` es el **modal reutilizable de confirmación** de la interfaz. Se basa en el elemento nativo `<dialog>` y recibe por propiedades el título, el mensaje, los textos de los botones, una variante visual (`default`, `warning` o `danger`) y un estado de carga. Al abrirse coloca el foco en el botón **Cancelar**; se cierra con la tecla Escape o con un clic fuera del cuadro y, al cerrarse, devuelve el foco al elemento que lo abrió. Mientras la acción está en curso (`loading`), los botones se deshabilitan y no se puede cerrar. Actualmente `App.tsx` lo usa para confirmar la desactivación de un producto.
+`frontend/src/components/ui/ConfirmDialog.tsx` es el **modal reutilizable de confirmación** de la interfaz. Se basa en el elemento nativo `<dialog>` y recibe por propiedades el título, el mensaje, los textos de los botones, una variante visual (`default`, `warning` o `danger`) y un estado de carga. Al abrirse coloca el foco en el botón **Cancelar**; se cierra con la tecla Escape o con un clic fuera del cuadro y, al cerrarse, devuelve el foco al elemento que lo abrió. Mientras la acción está en curso (`loading`), los botones se deshabilitan y no se puede cerrar. Actualmente `App.tsx` lo usa para confirmar la desactivación de un producto y el cierre de sesión.
 
 ## Requisitos para ejecutarlo
 
@@ -111,14 +131,20 @@ docker compose up -d --build
 
 > **Cliente de Prisma.** Al iniciar, el contenedor `backend` ejecuta `npx prisma generate` antes de `npm run dev` (ver `backend/Dockerfile`). Es necesario porque `compose.yaml` monta la carpeta `./backend` sobre `/app` para el desarrollo en caliente, y ese montaje oculta el cliente generado durante la construcción de la imagen (`backend/src/generated/prisma` está en `.gitignore`, por lo que no existe en una copia recién clonada). El cliente queda en `backend/src/generated/prisma` de tu carpeta local y Git lo ignora.
 
-4. Verifica el estado de los contenedores. `minimarket-db` y `minimarket-backend` deben aparecer como **healthy** y el frontend como **Up**:
+4. **Solo la primera vez:** crea el usuario administrador (ver [Inicio de sesión](#inicio-de-sesión)):
+
+```bash
+docker compose exec backend npx tsx src/scripts-create-admin.ts <usuario> <contraseña>
+```
+
+5. Verifica el estado de los contenedores. `minimarket-db` y `minimarket-backend` deben aparecer como **healthy** y el frontend como **Up**:
 
 ```bash
 docker compose ps
 ```
 
-5. Accesos locales:
-   - **Frontend (React + Vite):** `http://localhost:5173`
+6. Accesos locales:
+   - **Frontend (React + Vite):** `http://localhost:5173` (pide iniciar sesión)
    - **Backend Healthcheck:** `http://127.0.0.1:3000/health` (responde `{"status":"ok","service":"minimarket-backend"}`)
    - **PostgreSQL 18 (Docker):** `127.0.0.1:5434`
 
@@ -135,6 +161,40 @@ docker compose ps
 | `failed to connect to the docker API ... dockerDesktopLinuxEngine` | Docker Desktop no está abierto o no terminó de iniciar | Abrir Docker Desktop y esperar a *Engine running* |
 | `minimarket-backend` en estado *unhealthy* | Error al iniciar el backend (por ejemplo, la base de datos aún no responde o falla `prisma generate`) | Revisar `docker compose logs backend --tail 50` y volver a ejecutar `docker compose up -d` |
 | Ver los errores del backend | — | `docker compose logs backend --tail 50` |
+
+## Inicio de sesión
+
+El login es un módulo propio (`backend/src/modules/auth/`) con la misma arquitectura hexagonal que el catálogo. Usa las tablas `users` y `roles` que ya existen en el esquema V5; **no modifica el esquema**.
+
+**Crear el primer administrador.** Con los contenedores levantados:
+
+```bash
+docker compose exec backend npx tsx src/scripts-create-admin.ts <usuario> <contraseña> [nombre] [apellido]
+# Ejemplo:
+docker compose exec backend npx tsx src/scripts-create-admin.ts admin.tienda "UnaClaveSegura2026" Andrea Campos
+```
+
+- El usuario se guarda en minúsculas y admite de 3 a 30 caracteres (letras, números, punto, guion y guion bajo). La contraseña debe tener al menos 8 caracteres.
+- Como `users.branch_id` y `users.role_id` son obligatorios en V5, el script crea, si todavía no existen, un negocio y una sucursal de demostración con datos ficticios, y el rol `ADMINISTRADOR`. No borra ni modifica datos existentes.
+- Si el usuario ya existe, el script no cambia nada.
+- La contraseña escrita en el comando puede quedar en el historial de la terminal. También puedes pasarla como variable: `docker compose exec -e ADMIN_PASSWORD=... backend npx tsx src/scripts-create-admin.ts <usuario>`.
+
+**Cómo funciona.**
+
+| Elemento | Detalle |
+|---|---|
+| Contraseñas | Se guardan en `users.password_hash` con **scrypt** (`node:crypto`), con una sal aleatoria por usuario. Nunca se guardan ni se devuelven en texto plano. |
+| Sesión | `POST /api/auth/login` devuelve un token firmado con HMAC-SHA256 que vence a las 8 horas (`AUTH_TOKEN_TTL_HOURS`). El frontend lo guarda en `sessionStorage`, así que se borra al cerrar la pestaña. |
+| Rutas protegidas | Todo `/api` (categorías y productos) exige la cabecera `Authorization: Bearer <token>`. Sin token válido responde `401`. `/health` y `/api/auth/login` son públicos. |
+| Otras rutas | `GET /api/auth/me` devuelve el usuario de la sesión; `POST /api/auth/logout` responde `204`. |
+| Cerrar sesión | El servidor no guarda sesiones: el frontend descarta el token. Se pide confirmación con `ConfirmDialog`. |
+| Errores | Contraseña incorrecta, usuario inexistente y usuario `INACTIVO` reciben el mismo mensaje, para no revelar qué usuarios existen. |
+
+**Secreto de firma (`AUTH_SECRET`).** Se define en el `.env` de la raíz (mínimo 32 caracteres) y `compose.yaml` lo pasa al backend. Si se deja vacío, el backend usa un secreto aleatorio y avisa en los logs: funciona, pero las sesiones se cierran cada vez que el backend se reinicia (por ejemplo, al guardar un archivo del backend en desarrollo).
+
+**Modo memoria.** Con `PERSISTENCE=memory` no hay tabla `users`; el backend crea un usuario de demostración `admin` con la contraseña `admin12345`, o con `ADMIN_USERNAME` y `ADMIN_PASSWORD` si se definen. Úsalo solo para pruebas.
+
+**Alcance.** Solo inicio y cierre de sesión. No hay registro de usuarios desde la interfaz, recuperación de contraseña, control de permisos por rol ni límite de intentos fallidos.
 
 ## Comandos para pruebas y compilación
 
@@ -164,8 +224,9 @@ Gracias a la arquitectura hexagonal, los casos de uso (`CatalogService`) depende
 | ¿Los datos persisten? | Sí, en el volumen `minimarket_pgdata` | No, se pierden al reiniciar el proceso |
 | Datos iniciales | 5 categorías y 10 productos de `db/init/02-seed.sql` | Las 5 categorías definidas en el adaptador y ningún producto |
 | Uso actual | Backend levantado con `docker compose up` | Pruebas automatizadas de `backend/tests/` |
+| Usuarios del login | Tabla `users` (se crean con `scripts-create-admin.ts`) | Usuario de demostración `admin` |
 
-**Cómo se elige el adaptador.** `backend/src/config/catalogContainer.ts` lee la variable de entorno `PERSISTENCE`:
+**Cómo se elige el adaptador.** `backend/src/config/catalogContainer.ts` (catálogo) y `backend/src/config/authContainer.ts` (login) leen la variable de entorno `PERSISTENCE`:
 
 - Si no está definida o vale `prisma`, usa `PrismaCatalogRepository` y exige `DATABASE_URL`. Es el valor que propone `backend/.env.example`.
 - Si vale `memory`, usa `MemoryCatalogRepository` y no escribe en PostgreSQL.
@@ -173,7 +234,7 @@ Gracias a la arquitectura hexagonal, los casos de uso (`CatalogService`) depende
 
 `compose.yaml` no define `PERSISTENCE`, por lo que **el backend en Docker Compose usa Prisma y PostgreSQL**. Para ejecutar el servidor en memoria habría que definir `PERSISTENCE=memory` en el entorno del servicio `backend`; esa configuración no viene incluida en el repositorio.
 
-**Pruebas y persistencia.** Las pruebas (`catalog.test.ts` y `http.test.ts`) crean directamente un `MemoryCatalogRepository`, de modo que **no dependen de la variable `PERSISTENCE` ni de PostgreSQL**: ejecutar `docker compose exec -e PERSISTENCE=memory backend npm test` da el mismo resultado que `docker compose exec backend npm test`. Las pruebas automatizadas no cubren el adaptador Prisma. Para revisar manualmente la conexión Prisma–PostgreSQL existe el script auxiliar `backend/src/scripts-prisma-read.ts`, que cuenta categorías y productos (con el seed inicial deberían ser 5 y 10):
+**Pruebas y persistencia.** Las pruebas (`auth.test.ts`, `catalog.test.ts` y `http.test.ts`) crean directamente los repositorios en memoria (`MemoryCatalogRepository` y `MemoryUserRepository`), de modo que **no dependen de la variable `PERSISTENCE` ni de PostgreSQL**: ejecutar `docker compose exec -e PERSISTENCE=memory backend npm test` da el mismo resultado que `docker compose exec backend npm test`. Las pruebas automatizadas no cubren los adaptadores Prisma. Para revisar manualmente la conexión Prisma–PostgreSQL existe el script auxiliar `backend/src/scripts-prisma-read.ts`, que cuenta categorías y productos (con el seed inicial deberían ser 5 y 10):
 
 ```bash
 docker compose exec backend npx tsx src/scripts-prisma-read.ts
@@ -191,7 +252,7 @@ docker compose exec -e PERSISTENCE=memory backend npx tsx -e "(async()=>{const m
 
 ## Limitaciones y funcionalidades no implementadas
 
-- **Sin autenticación ni control de roles:** la gestión de usuarios, inicio de sesión y permisos queda fuera del alcance de este miniproducto.
+- **Autenticación básica, sin control de roles:** hay inicio y cierre de sesión, pero no gestión de usuarios desde la interfaz, recuperación de contraseña, permisos por rol ni límite de intentos fallidos.
 - **Sin inventario inicial ni entrada de mercadería:** el registro de productos no solicita cantidades, costos ni fechas de vencimiento. Los lotes (`batches`), existencias (`inventories`), movimientos (`inventory_movements`), proveedores, caja, ventas y comprobantes forman parte del sistema integral y no se implementan aquí (ver el detalle en [docs/arquitectura/arquitectura-hexagonal-y-variabilidad.md](./docs/arquitectura/arquitectura-hexagonal-y-variabilidad.md)).
 
 ## Documentación complementaria

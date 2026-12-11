@@ -321,3 +321,23 @@ dialog::backdrop {
   background: rgba(15, 23, 20, 0.30) !important;
   backdrop-filter: none !important;
 }
+
+/* Inicio de sesión y sesión activa */
+.session-box{display:flex;align-items:center;gap:12px;margin-left:auto;padding-left:18px}
+.brand-row .brand-section{margin-left:18px}
+.session-user{font-size:.86rem;color:#263d32;font-weight:650}
+.btn-logout{min-height:38px;padding:6px 12px;font-size:.82rem}
+.login-page{min-height:100vh;display:grid;place-items:center;padding:24px 16px;background:#f6f8f7}
+.login-card{width:min(420px,100%);display:flex;flex-direction:column;gap:16px;padding:32px 28px;background:#fff;border:1px solid #dce7e0;border-radius:14px;box-shadow:0 4px 18px #172b2114}
+.login-card h1{margin-bottom:0}
+.login-card .notice,.login-card .alert{margin-bottom:0}
+.login-brand{margin-bottom:4px}
+.password-box{position:relative}
+.password-box input{padding-right:84px}
+.password-toggle{position:absolute;right:6px;top:50%;transform:translateY(-50%)}
+.login-submit{width:100%;margin-top:4px}
+@media (max-width:640px){
+ .brand-row{flex-wrap:wrap;gap:8px;padding:10px 0}
+ .brand-row .brand-section{display:none}
+ .session-box{width:100%;justify-content:space-between;padding-left:0;margin-left:0}
+}
