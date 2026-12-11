@@ -3,15 +3,50 @@ import App from './App';
 import { clearSession, loadSession, saveSession, SESSION_EXPIRED_EVENT, type Session } from './auth/session';
 import { LoginPage } from './components/auth/LoginPage';
 
-/** Muestra el inicio de sesión mientras no haya una sesión válida; con sesión, muestra el catálogo. */
+const LOGIN_PATH = '/login';
+const PRODUCTS_PATH = '/productos';
+
+/**
+ * Navegacion de dos pantallas sin dependencias adicionales.
+ * La API del backend sigue siendo quien valida el token de acceso.
+ */
 export default function Root() {
   const [session, setSession] = useState<Session | null>(() => loadSession());
   const [notice, setNotice] = useState('');
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+
+  const navigate = (target: string, replace = false) => {
+    if (window.location.pathname !== target) {
+      if (replace) {
+        window.history.replaceState(null, '', target);
+      } else {
+        window.history.pushState(null, '', target);
+      }
+    }
+    setPathname(target);
+  };
+
+  // Mantiene sincronizada la ruta al utilizar Atras/Adelante en el navegador.
+  useEffect(() => {
+    const onPopState = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  // /login requiere no tener sesion; /productos requiere una sesion.
+  // Tambien corrige / y cualquier ruta desconocida.
+  useEffect(() => {
+    const expectedPath = session ? PRODUCTS_PATH : LOGIN_PATH;
+    if (pathname !== expectedPath) {
+      navigate(expectedPath, true);
+    }
+  }, [pathname, session]);
 
   useEffect(() => {
     const expired = () => {
       setSession(null);
       setNotice('Tu sesión expiró. Vuelve a iniciar sesión.');
+      navigate(LOGIN_PATH, true);
     };
     window.addEventListener(SESSION_EXPIRED_EVENT, expired);
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, expired);
@@ -21,6 +56,7 @@ export default function Root() {
     saveSession(next);
     setNotice('');
     setSession(next);
+    navigate(PRODUCTS_PATH);
   };
 
   const logout = () => {
@@ -28,8 +64,10 @@ export default function Root() {
     clearSession();
     setSession(null);
     setNotice('Cerraste sesión correctamente.');
+    navigate(LOGIN_PATH);
     if (token) {
-      // El backend no guarda sesiones; la llamada solo deja constancia. Si falla, la sesión ya se descartó.
+      // El backend no guarda sesiones; la llamada solo deja constancia.
+      // Si falla, la sesion local ya se descarto.
       fetch('/api/auth/logout', { method: 'POST', headers: { Authorization: `Bearer ${token}` } }).catch(() => {});
     }
   };
