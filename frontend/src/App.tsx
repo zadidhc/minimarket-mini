@@ -60,12 +60,12 @@ function Field({id,label,required=false,hint,error,children,full=false}:{id:Fiel
 }
 const promotionNow=(p:Product)=>p.promotionalPrice!=null&&!!p.promotionStartAt&&!!p.promotionEndAt&&Date.now()>=new Date(p.promotionStartAt).getTime()&&Date.now()<=new Date(p.promotionEndAt).getTime();
 
-export default function App({user,onLogout}:{user:SessionUser;onLogout:()=>void}){
+export default function App({user,onLogout,welcome=''}:{user:SessionUser;onLogout:()=>void;welcome?:string}){
  const [confirmLogout,setConfirmLogout]=useState(false);
  const [cats,setCats]=useState<Category[]>([]);const [items,setItems]=useState<Product[]>([]);const [total,setTotal]=useState(0);
  const [query,setQuery]=useState('');const [searchTerm,setSearchTerm]=useState('');const [cat,setCat]=useState('');const [status,setStatus]=useState('ACTIVO');const [page,setPage]=useState(1);
  const [editing,setEditing]=useState<Product|null>(null);const [form,setForm]=useState<FormData>(initial);const [promo,setPromo]=useState(false);const [screen,setScreen]=useState<'list'|'form'>('list');
- const [message,setMessage]=useState('');const [error,setError]=useState('');const [loading,setLoading]=useState(false);const [saving,setSaving]=useState(false);const [reload,setReload]=useState(0);
+ const [message,setMessage]=useState(welcome);const [error,setError]=useState('');const [loading,setLoading]=useState(false);const [saving,setSaving]=useState(false);const [reload,setReload]=useState(0);
  const [confirmDisable,setConfirmDisable]=useState<Product|null>(null);const [disabling,setDisabling]=useState(false);
  const [touched,setTouched]=useState<FieldName[]>([]);const [submitted,setSubmitted]=useState(false);const baseline=useRef('');const heading=useRef<HTMLHeadingElement>(null);const summary=useRef<HTMLDivElement>(null);
  const validation=validate(form,promo);const visibleErrors=Object.fromEntries(Object.entries(validation).filter(([key])=>submitted||touched.includes(key as FieldName))) as Errors;
@@ -107,7 +107,7 @@ export default function App({user,onLogout}:{user:SessionUser;onLogout:()=>void}
  const buttonActions=(p:Product)=> <div className="table-actions"><button type="button" className="btn-edit" onClick={()=>edit(p)} aria-label={`Editar ${p.name}`}><Icon name="edit"/> Editar</button><button type="button" className={p.status==='ACTIVO'?'btn-disable':'btn-reactivate'} onClick={()=>changeStatus(p)} aria-label={`${p.status==='ACTIVO'?'Desactivar':'Reactivar'} ${p.name}`}><Icon name={p.status==='ACTIVO'?'archive':'restore'}/> {p.status==='ACTIVO'?'Desactivar':'Reactivar'}</button></div>;
  return <>
   <a href="#contenido" className="skip">Saltar al contenido</a>
-  <header className="head"><div className="container brand-row"><strong className="brand"><span className="brand-mark">▣</span> Minimarket</strong><span className="brand-section">Administración del catálogo</span><div className="session-box"><span className="session-user">{user.fullName} <span className="muted">({user.username})</span></span><button type="button" className="btn-cancel btn-logout" onClick={()=>setConfirmLogout(true)}>Cerrar sesión</button></div></div></header>
+  <header className="head"><div className="container brand-row"><strong className="brand"><span className="brand-mark">▣</span> Minimarket</strong><span className="brand-section">Administración del catálogo</span><div className="session-box"><span className="session-user">{user.fullName} <span className="muted">({user.username})</span></span><button type="button" className="btn-logout" onClick={()=>setConfirmLogout(true)}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/></svg>Cerrar sesión</button></div></div></header>
   <main id="contenido" className="container main-content" tabIndex={-1}>
    {message&&<div className="notice" role="status"><span><Icon name="check"/> {message}</span><button type="button" className="btn-close" onClick={()=>setMessage('')} aria-label="Cerrar mensaje"><Icon name="x"/></button></div>}
    {error&&<div className="alert" role="alert"><span><Icon name="info"/> {error}</span><button type="button" className="btn-close" onClick={()=>setError('')} aria-label="Cerrar error"><Icon name="x"/></button></div>}
@@ -160,10 +160,11 @@ export default function App({user,onLogout}:{user:SessionUser;onLogout:()=>void}
   />
   <ConfirmDialog
    open={confirmLogout}
-   title="Cerrar sesión"
-   message="¿Quieres cerrar sesión? Los cambios que no hayas guardado en el formulario se perderán."
+   title="¿Cerrar sesión?"
+   message={screen==='form'&&JSON.stringify({next:form,isPromo:promo})!==baseline.current?<>Tienes cambios sin guardar en el formulario del producto. <strong>Si cierras sesión, se perderán.</strong></>:'Tendrás que volver a ingresar tu usuario y contraseña para administrar el catálogo.'}
    confirmLabel="Cerrar sesión"
    cancelLabel="Cancelar"
+   variant={screen==='form'&&JSON.stringify({next:form,isPromo:promo})!==baseline.current?'warning':'default'}
    onCancel={()=>setConfirmLogout(false)}
    onConfirm={()=>{setConfirmLogout(false);onLogout()}}
   />
