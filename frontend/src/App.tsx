@@ -1,4 +1,5 @@
 import {useEffect,useRef,useState,type FormEvent,type ReactNode} from 'react';
+import {ConfirmDialog} from './components/ui/ConfirmDialog';
 
 type Category={id:string;name:string};
 type TaxType='GRAVADO'|'EXONERADO'|'INAFECTO';
@@ -63,6 +64,7 @@ export default function App(){
  const [query,setQuery]=useState('');const [searchTerm,setSearchTerm]=useState('');const [cat,setCat]=useState('');const [status,setStatus]=useState('ACTIVO');const [page,setPage]=useState(1);
  const [editing,setEditing]=useState<Product|null>(null);const [form,setForm]=useState<FormData>(initial);const [promo,setPromo]=useState(false);const [screen,setScreen]=useState<'list'|'form'>('list');
  const [message,setMessage]=useState('');const [error,setError]=useState('');const [loading,setLoading]=useState(false);const [saving,setSaving]=useState(false);const [reload,setReload]=useState(0);
+ const [confirmDisable,setConfirmDisable]=useState<Product|null>(null);const [disabling,setDisabling]=useState(false);
  const [touched,setTouched]=useState<FieldName[]>([]);const [submitted,setSubmitted]=useState(false);const baseline=useRef('');const heading=useRef<HTMLHeadingElement>(null);const summary=useRef<HTMLDivElement>(null);
  const validation=validate(form,promo);const visibleErrors=Object.fromEntries(Object.entries(validation).filter(([key])=>submitted||touched.includes(key as FieldName))) as Errors;
  const pages=Math.max(1,Math.ceil(total/10));
@@ -88,9 +90,16 @@ export default function App(){
   catch(e){setError(e instanceof Error?e.message:'No se pudo guardar el producto. Tus datos se conservaron.')}finally{setSaving(false)}
  };
  const changeStatus=async(p:Product)=>{
-  if(p.status==='ACTIVO'&&!window.confirm(`¿Desactivar «${p.name}»?\n\nNo estará disponible para nuevas operaciones. Su historial se conserva y podrás reactivarlo.`))return;
-  setError('');try{await api(`/products/${p.id}/status`,{method:'PATCH',body:JSON.stringify({status:p.status==='ACTIVO'?'INACTIVO':'ACTIVO'})});setMessage(`Producto «${p.name}» ${p.status==='ACTIVO'?'desactivado':'reactivado'} correctamente.`);load()}
+  if(p.status==='ACTIVO'){setConfirmDisable(p);return}
+  setError('');try{await api(`/products/${p.id}/status`,{method:'PATCH',body:JSON.stringify({status:'ACTIVO'})});setMessage(`Producto «${p.name}» reactivado correctamente.`);load()}
   catch(e){setError(e instanceof Error?e.message:'No se pudo actualizar el estado.')}
+ };
+ const confirmDisableProduct=async()=>{
+  if(!confirmDisable||disabling)return;
+  const target=confirmDisable;setDisabling(true);setError('');
+  try{await api(`/products/${target.id}/status`,{method:'PATCH',body:JSON.stringify({status:'INACTIVO'})});setConfirmDisable(null);setMessage(`Producto «${target.name}» desactivado correctamente.`);load()}
+  catch(e){setConfirmDisable(null);setError(e instanceof Error?e.message:'No se pudo actualizar el estado.')}
+  finally{setDisabling(false)}
  };
  const filterReset=()=>{setQuery('');setSearchTerm('');setCat('');setStatus('ACTIVO');setPage(1)};
  const buttonActions=(p:Product)=> <div className="table-actions"><button type="button" className="btn-edit" onClick={()=>edit(p)} aria-label={`Editar ${p.name}`}><Icon name="edit"/> Editar</button><button type="button" className={p.status==='ACTIVO'?'btn-disable':'btn-reactivate'} onClick={()=>changeStatus(p)} aria-label={`${p.status==='ACTIVO'?'Desactivar':'Reactivar'} ${p.name}`}><Icon name={p.status==='ACTIVO'?'archive':'restore'}/> {p.status==='ACTIVO'?'Desactivar':'Reactivar'}</button></div>;
@@ -136,5 +145,16 @@ export default function App(){
     </form>
    </>}
   </main>
+  <ConfirmDialog
+   open={confirmDisable!==null}
+   title="Desactivar producto"
+   message={confirmDisable?<>¿Desactivar <strong>{confirmDisable.name}</strong>? No estará disponible para nuevas operaciones. Su historial se conserva y podrás reactivarlo.</>:''}
+   confirmLabel="Desactivar"
+   cancelLabel="Cancelar"
+   variant="warning"
+   loading={disabling}
+   onCancel={()=>{if(!disabling)setConfirmDisable(null)}}
+   onConfirm={confirmDisableProduct}
+  />
  </>;
 }
