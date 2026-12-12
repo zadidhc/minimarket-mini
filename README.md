@@ -29,75 +29,89 @@ El sistema permite administrar el catálogo de productos del minimarket:
 
 ```text
 minimarket-mini/
-├── backend/
-│   ├── Dockerfile
-│   ├── package.json
+├── backend/                                  # API y lógica del servidor
+│   ├── Dockerfile                            # Construye el contenedor del backend
+│   ├── package.json                          # Dependencias y scripts de Node.js
 │   ├── prisma/
-│   │   └── schema.prisma               # Introspeccion del esquema (30 modelos)
-│   ├── prisma7.config.ts
-│   ├── .env.example                    # Variables de ejemplo del backend (ver nota en persistencia)
+│   │   └── schema.prisma                     # Modelos mapeados desde PostgreSQL
+│   ├── prisma7.config.ts                     # Configuración de Prisma 7
+│   ├── .env.example                          # Variables de ejemplo del backend
 │   ├── src/
-│   │   ├── app.ts                      # Composición Express, /health y middlewares
-│   │   ├── server.ts                   # Punto de entrada HTTP
-│   │   ├── scripts-prisma-read.ts      # Script auxiliar: cuenta categorías y productos vía Prisma
-│   │   ├── scripts-create-admin.ts     # Script: crea el primer usuario administrador
-│   │   ├── generated/prisma/           # Cliente Prisma generado (no versionado; ver instalación)
-│   │   ├── config/
-│   │   │   ├── env.ts                  # Lectura y validación de variables
-│   │   │   ├── catalogContainer.ts     # Selección Prisma / memoria del catálogo
-│   │   │   └── authContainer.ts        # Selección Prisma / memoria del login y secreto de firma
-│   │   ├── shared/http/
-│   │   │   └── error-handler.ts        # Manejo transversal de errores HTTP
-│   │   └── modules/
-│   │       ├── auth/                   # Módulo de inicio de sesión (misma estructura hexagonal)
-│   │       │   ├── domain/User.ts      # Usuario autenticado, reglas y AuthError
+│   │   ├── app.ts                            # Configura Express, rutas y middlewares
+│   │   ├── server.ts                         # Inicia el servidor HTTP
+│   │   ├── scripts-prisma-read.ts            # Comprueba categorías y productos en BD
+│   │   ├── scripts-create-admin.ts           # Crea el administrador inicial
+│   │   ├── config/                           # Configuración e inyección de dependencias
+│   │   │   ├── env.ts                        # Lee y valida las variables de entorno
+│   │   │   ├── catalogContainer.ts           # Selecciona el repositorio del catálogo
+│   │   │   └── authContainer.ts              # Configura servicios de autenticación
+│   │   ├── shared/
+│   │   │   └── http/
+│   │   │       └── error-handler.ts          # Centraliza el manejo de errores HTTP
+│   │   └── modules/                          # Módulos del monolito modular
+│   │       ├── auth/                         # Módulo de autenticación
+│   │       │   ├── domain/
+│   │       │   │   └── User.ts               # Usuario y reglas del dominio
 │   │       │   ├── application/
-│   │       │   │   ├── ports/          # UserRepository, PasswordHasher, TokenService
-│   │       │   │   └── use-cases/AuthService.ts
+│   │       │   │   ├── ports/                # Contratos de usuario, hash y tokens
+│   │       │   │   └── use-cases/
+│   │       │   │       └── AuthService.ts    # Coordina los casos de uso del login
 │   │       │   └── infrastructure/
-│   │       │       ├── http/authRoutes.ts        # /api/auth/* y middleware requireAuth
-│   │       │       ├── persistence/              # PrismaUserRepository, MemoryUserRepository
-│   │       │       └── security/                 # ScryptPasswordHasher, HmacTokenService
-│   │       └── catalog/
-│   │           ├── domain/Product.ts   # Entidades, invariantes y prefijos
+│   │       │       ├── http/
+│   │       │       │   └── authRoutes.ts     # Rutas de sesión y protección HTTP
+│   │       │       ├── persistence/          # Usuarios con Prisma o en memoria
+│   │       │       └── security/             # Hash de contraseñas y firma de tokens
+│   │       └── catalog/                      # Módulo de productos
+│   │           ├── domain/
+│   │           │   └── Product.ts            # Entidades y reglas del catálogo
 │   │           ├── application/
-│   │           │   ├── ports/CatalogRepository.ts
-│   │           │   └── use-cases/CatalogService.ts
+│   │           │   ├── ports/
+│   │           │   │   └── CatalogRepository.ts  # Contrato de acceso a productos
+│   │           │   └── use-cases/
+│   │           │       └── CatalogService.ts     # Coordina operaciones del catálogo
 │   │           └── infrastructure/
-│   │               ├── http/catalogRoutes.ts
+│   │               ├── http/
+│   │               │   └── catalogRoutes.ts  # Recibe las solicitudes HTTP del catálogo
 │   │               └── persistence/
-│   │                   ├── MemoryCatalogRepository.ts
-│   │                   └── PrismaCatalogRepository.ts
-│   └── tests/
-│       ├── auth.test.ts                # Pruebas del login: hash, token, servicio y API
-│       ├── catalog.test.ts             # Pruebas unitarias de dominio y servicio
-│       ├── http.test.ts                # Prueba de integración HTTP en memoria (con sesión)
-│       └── helpers/auth.ts             # AuthService en memoria para las pruebas
-├── frontend/
-│   ├── Dockerfile
-│   ├── index.html                      # Documento HTML base de Vite
-│   ├── vite.config.ts                  # Proxy /api -> http://backend:3000
+│   │                   ├── MemoryCatalogRepository.ts # Almacenamiento temporal
+│   │                   └── PrismaCatalogRepository.ts # Acceso a PostgreSQL
+│   └── tests/                                # Pruebas automatizadas con Vitest
+│       ├── auth.test.ts                      # Pruebas de autenticación
+│       ├── catalog.test.ts                   # Pruebas del dominio y catálogo
+│       ├── http.test.ts                      # Prueba de integración HTTP
+│       └── helpers/
+│           └── auth.ts                       # Apoyo para pruebas de autenticación
+├── frontend/                                 # Interfaz web con React y Vite
+│   ├── Dockerfile                            # Construye el contenedor del frontend
+│   ├── index.html                            # Documento HTML de entrada
+│   ├── vite.config.ts                        # Configura Vite y el proxy de la API
 │   └── src/
-│       ├── main.tsx                    # Punto de entrada de React
-│       ├── Root.tsx                    # Muestra el login o el catálogo según la sesión
-│       ├── auth/session.ts             # Sesión en sessionStorage y cabecera Authorization
-│       ├── App.tsx                     # Listado, filtros, tarjetas y formulario
-│       ├── components/auth/
-│       │   └── LoginPage.tsx           # Pantalla de inicio de sesión
-│       ├── components/ui/
-│       │   └── ConfirmDialog.tsx       # Modal reutilizable de confirmación
-│       └── styles.css                  # Estilos responsive y accesibilidad
-├── db/init/
-│   ├── 01-schema.sql                   # Esquema PostgreSQL del minimarket (sin modificar)
-│   └── 02-seed.sql                     # 5 categorías y 10 productos ficticios
-├── docs/
-│   ├── README.md                       # Índice de la documentación
-│   ├── arquitectura/                   # Decisiones arquitectónicas y
-│   ├── diseno/                         # Pantallas, UX, accesibilidad y pruebas
-│   └── evidencias/                     # Convención y guía de capturas
-├── compose.yaml                        # Orquestación de db, backend y frontend
-├── .env.example                        # Variables de entorno de ejemplo
-└── README.md
+│       ├── main.tsx                          # Inicia la aplicación React
+│       ├── Root.tsx                          # Alterna las vistas de login y productos
+│       ├── auth/
+│       │   └── session.ts                    # Gestiona el token en el navegador
+│       ├── App.tsx                           # Lista, filtra y modifica productos
+│       ├── components/
+│       │   ├── auth/
+│       │   │   └── LoginPage.tsx             # Formulario de inicio de sesión
+│       │   └── ui/
+│       │       └── ConfirmDialog.tsx         # Diálogo reutilizable de confirmación
+│       └── styles.css                        # Estilos adaptables y accesibles
+├── db/                                       # Scripts de inicialización de PostgreSQL
+│   └── init/
+│       ├── 01-schema.sql                     # Define tablas, vistas y restricciones
+│       └── 02-seed.sql                       # Inserta datos ficticios de prueba
+├── docs/                                     # Documentación técnica
+│   ├── README.md                             # Índice de documentos
+│   ├── arquitectura/                         # Decisiones y diseño hexagonal
+│   ├── diseno/                               # Interfaces, UX y accesibilidad
+│   └── evidencias/                           # Instrucciones y capturas de pruebas
+│       ├── README.md                         # Guía para organizar evidencias
+│       └── capturas/                         # Capturas registradas en el proyecto
+├── compose.yaml                              # Inicia frontend, backend y base de datos
+├── compose.memory.yaml                       # Activa PERSISTENCE=memory para pruebas
+├── .env.example                              # Variables generales de ejemplo
+└── README.md                                 # Presentación y guía de uso del proyecto
 ```
 
 ### Componente `ConfirmDialog`
