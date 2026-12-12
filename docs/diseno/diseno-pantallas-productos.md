@@ -1,6 +1,6 @@
 # Diseño de Pantallas y Decisiones Funcionales — Catálogo de Productos
 
-> **Estado:** Documento de diseño vigente para etapas posteriores de implementación (no implementado todavía; no altera el esquema V5 ni el seed de la etapa D1).
+> **Estado:** Documento de diseño vigente para etapas posteriores de implementación (no implementado todavía; no altera el Esquema de datos ni el seed de la etapa D1).
 
 ## 1. Decisión funcional: Generación automática del código interno (`code`)
 
@@ -15,13 +15,13 @@ El código interno de cada producto se genera automáticamente en el backend sig
 | `SNK` | Snacks y Dulces | `SNK-001` |
 | `LIM` | Limpieza y Hogar | `LIM-001` |
 
-Para categorías adicionales que puedan existir en el futuro, el prefijo se derivará de forma determinista (por ejemplo, primeras 3 letras alfabéticas en mayúsculas sin tildes del nombre de la categoría, salvo mapeo explícito) sin requerir nuevas columnas o tablas en PostgreSQL V5.
+Para categorías adicionales que puedan existir en el futuro, el prefijo se derivará de forma determinista (por ejemplo, primeras 3 letras alfabéticas en mayúsculas sin tildes del nombre de la categoría, salvo mapeo explícito) sin requerir nuevas columnas o tablas en PostgreSQL.
 
 ### 1.2 Reglas de negocio
 1. **Generación en backend al registrar:** Al crear un producto, el backend determina el prefijo correspondiente a su categoría, consulta los códigos existentes dentro de ese prefijo y asigna el siguiente correlativo único disponible.
 2. **Inmutabilidad ante cambio de categoría:** Una vez asignado, el código interno del producto **permanece estable** aunque posteriormente se edite el producto y se cambie su categoría.
 3. **Prevención de duplicados bajo concurrencia:**
-   - El esquema PostgreSQL V5 ya garantiza unicidad mediante la restricción `UNIQUE (code)` (`products_code_key`), sin necesidad de modificar el esquema.
+   - El esquema PostgreSQL del minimarket ya garantiza unicidad mediante la restricción `UNIQUE (code)` (`products_code_key`), sin necesidad de modificar el esquema.
    - En la implementación con PostgreSQL/Prisma, la asignación y persistencia deberá protegerse contra carreras concurrentes (mediante bloqueo transaccional/advisory lock por prefijo o reintento controlado ante conflicto de unicidad recalcando el siguiente correlativo disponible).
    - En el repositorio en memoria, la generación y registro del siguiente correlativo deberá ser atómica dentro del adaptador para permitir pruebas unitarias y de concurrencia deterministas.
 4. **Respeto a la arquitectura hexagonal:**

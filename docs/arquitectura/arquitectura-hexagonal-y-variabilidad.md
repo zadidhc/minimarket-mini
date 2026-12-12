@@ -1,4 +1,4 @@
-# Arquitectura Hexagonal, Variabilidad y Relación con el Esquema V5
+# Arquitectura Hexagonal, Variabilidad y Relación con el Esquema de datos
 
 ## 1. Arquitectura elegida y justificación
 
@@ -47,12 +47,12 @@ Para evitar afirmaciones no respaldadas, se distingue explícitamente qué se co
   - *Extensibilidad modular:* incorporar futuros módulos (`inventory`, `stock_receipts`, `sales`) dentro del mismo monolito modular manteniendo fronteras limpias entre dominios.
   - *Evolución de adaptadores:* incorporar otro motor de base de datos o capa de caché sin reescribir la lógica de negocio del catálogo.
 
-## 5. Relación con el esquema PostgreSQL V5
+## 5. Relación con el Esquema PostgreSQL del minimarket
 
-El proyecto reutiliza mediante introspección (`prisma db pull` con Prisma 7) el esquema oficial V5 (`db/init/01-schema.sql`), compuesto por **30 tablas y 4 vistas**, sin alterarlo:
+El proyecto reutiliza mediante introspección (`prisma db pull` con Prisma 7) el esquema oficial (`db/init/01-schema.sql`), compuesto por **30 tablas y 4 vistas**, sin alterarlo:
 
 - El CRUD opera sobre `public.categories` y `public.products`.
-- Se respetan las restricciones existentes de V5:
+- Se respetan las restricciones existentes de:
   - `UNIQUE (code)` y `UNIQUE (barcode)` en `products`.
   - Restricciones `CHECK` sobre `sale_price > 0`, `promotional_price <= sale_price`, vigencia completa de promoción (`promotion_start_at < promotion_end_at`), `status` (`ACTIVO` / `INACTIVO`) y `default_vat_affectation` (`GRAVADO` / `EXONERADO` / `INAFECTO`).
   - Generación concurrente segura de `code` en PostgreSQL mediante `pg_advisory_xact_lock` por prefijo dentro de `$transaction`.
@@ -71,7 +71,7 @@ Para mantener claro el alcance del miniproducto frente al sistema integral, se d
 
 ### B. Inventario inicial *(Funcionalidad prevista — NO implementada en este miniproducto)*
 - Permitirá cargar la mercadería con la que ya cuenta una sucursal al iniciar el uso del sistema, sin exigir proveedor.
-- Según el diseño V5, se registrará como movimientos `ENTRADA` con motivo `INVENTARIO_INICIAL`.
+- Según el diseño, se registrará como movimientos `ENTRADA` con motivo `INVENTARIO_INICIAL`.
 - Permitirá incorporar productos nuevos sin movimientos previos en esa sucursal (no será un botón único global para todo el negocio) y evitará duplicar existencias ya cargadas.
 - Cuando un producto ya cuente con movimientos, las diferencias posteriores deberán corregirse mediante ajustes autorizados.
 - Para productos con `tracks_expiration = true`, requerirá registrar lotes (`batches`) con fecha de vencimiento y cantidades.

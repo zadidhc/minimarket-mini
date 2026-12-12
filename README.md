@@ -21,7 +21,7 @@ El sistema permite administrar el catálogo de productos del minimarket:
 - **Frontend:** React 19 + TypeScript + Vite 8.
 - **Backend:** Node.js 24 + Express 5 + TypeScript (ESM estricto).
 - **ORM:** Prisma 7 (`7.10.1`, con `@prisma/adapter-pg` y `pg`).
-- **Base de datos:** PostgreSQL 18 (esquema oficial V5 con 30 tablas y 4 vistas, ubicado en `db/init/01-schema.sql`).
+- **Base de datos:** PostgreSQL 18 (esquema oficial con 30 tablas y 4 vistas, ubicado en `db/init/01-schema.sql`).
 - **Pruebas:** Vitest 5.
 - **Infraestructura:** Docker y Docker Compose (servicios `db`, `backend` y `frontend`).
 
@@ -33,7 +33,7 @@ minimarket-mini/
 │   ├── Dockerfile
 │   ├── package.json
 │   ├── prisma/
-│   │   └── schema.prisma               # Introspección V5 (30 modelos)
+│   │   └── schema.prisma               # Introspeccion del esquema (30 modelos)
 │   ├── prisma7.config.ts
 │   ├── .env.example                    # Variables de ejemplo del backend (ver nota en persistencia)
 │   ├── src/
@@ -88,11 +88,11 @@ minimarket-mini/
 │       │   └── ConfirmDialog.tsx       # Modal reutilizable de confirmación
 │       └── styles.css                  # Estilos responsive y accesibilidad
 ├── db/init/
-│   ├── 01-schema.sql                   # Esquema PostgreSQL V5 (sin modificar)
+│   ├── 01-schema.sql                   # Esquema PostgreSQL del minimarket (sin modificar)
 │   └── 02-seed.sql                     # 5 categorías y 10 productos ficticios
 ├── docs/
 │   ├── README.md                       # Índice de la documentación
-│   ├── arquitectura/                   # Decisiones arquitectónicas y V5
+│   ├── arquitectura/                   # Decisiones arquitectónicas y
 │   ├── diseno/                         # Pantallas, UX, accesibilidad y pruebas
 │   └── evidencias/                     # Convención y guía de capturas
 ├── compose.yaml                        # Orquestación de db, backend y frontend
@@ -164,7 +164,7 @@ docker compose ps
 
 ## Inicio de sesión
 
-El login es un módulo propio (`backend/src/modules/auth/`) con la misma arquitectura hexagonal que el catálogo. Usa las tablas `users` y `roles` que ya existen en el esquema V5; **no modifica el esquema**.
+El login es un módulo propio (`backend/src/modules/auth/`) con la misma arquitectura hexagonal que el catálogo. Usa las tablas `users` y `roles` que ya existen en el Esquema de datos; **no modifica el esquema**.
 
 **Crear el primer administrador.** Con los contenedores levantados:
 
@@ -175,7 +175,7 @@ docker compose exec backend npx tsx src/scripts-create-admin.ts admin.tienda "Un
 ```
 
 - El usuario se guarda en minúsculas y admite de 3 a 30 caracteres (letras, números, punto, guion y guion bajo). La contraseña debe tener al menos 8 caracteres.
-- Como `users.branch_id` y `users.role_id` son obligatorios en V5, el script crea, si todavía no existen, un negocio y una sucursal de demostración con datos ficticios, y el rol `ADMINISTRADOR`. No borra ni modifica datos existentes.
+- Como `users.branch_id` y `users.role_id` son obligatorios en, el script crea, si todavía no existen, un negocio y una sucursal de demostración con datos ficticios, y el rol `ADMINISTRADOR`. No borra ni modifica datos existentes.
 - Si el usuario ya existe, el script no cambia nada.
 - La contraseña escrita en el comando puede quedar en el historial de la terminal. También puedes pasarla como variable: `docker compose exec -e ADMIN_PASSWORD=... backend npx tsx src/scripts-create-admin.ts <usuario>`.
 
@@ -257,7 +257,7 @@ docker compose exec -e PERSISTENCE=memory backend npx tsx -e "(async()=>{const m
 
 ## Documentación complementaria
 
-- [Arquitectura hexagonal, variabilidad y relación con V5](./docs/arquitectura/arquitectura-hexagonal-y-variabilidad.md)
+- [Arquitectura hexagonal, variabilidad y relación con](./docs/arquitectura/arquitectura-hexagonal-y-variabilidad.md)
 - [Diseño de pantallas y código automático](./docs/diseno/diseno-pantallas-productos.md)
 - [UX, accesibilidad, resultados de pruebas y guía de video](./docs/diseno/diseno-ux-accesibilidad-y-pruebas.md)
 - [Evidencias por etapa](./docs/evidencias/README.md)

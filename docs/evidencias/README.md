@@ -31,7 +31,7 @@ Donde:
 
 - `D1-01-docker-postgresql.png`: Docker Desktop con el contenedor PostgreSQL funcionando.
 - `D1-02-compose-servicios.png`: terminal con `docker compose ps`.
-- `D1-03-esquema-v5.png`: comprobación del esquema V5 y sus 30 tablas y 4 vistas.
+- `D1-03-esquema-v5.png`: comprobación del esquema de datos y sus 30 tablas y 4 vistas.
 - `D1-04-datos-prueba.png`: consulta de categorías y productos ficticios registrados.
 
 ## Evidencias previstas para E1

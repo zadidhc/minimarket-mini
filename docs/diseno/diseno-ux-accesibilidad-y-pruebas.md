@@ -43,7 +43,7 @@ Todas las verificaciones se ejecutaron dentro de los contenedores Docker del pro
 | Verificación HTTP contra Prisma + PostgreSQL 18 | Solicitudes reales contra `http://127.0.0.1:3000` | `/health` HTTP 200; 5 categorías; 10 productos semilla; registro con código automático `BEB-003` (HTTP 201); edición cambiando a `Lácteos` manteniendo `BEB-003` (HTTP 200); desactivación y reactivación (`INACTIVO` / `ACTIVO`, HTTP 200); búsqueda por código; validaciones de precio inválido (HTTP 400), código de barras duplicado (HTTP 409) e ID inválido (HTTP 400). |
 | Verificación de frontend + proxy Vite | Solicitudes contra `http://127.0.0.1:5173` | HTML HTTP 200 y `/api/categories` devolviendo 5 categorías. |
 | Aislamiento de persistencia en memoria | `docker compose exec -T -e PERSISTENCE=memory backend node --input-type=module -e ...` | Producto creado en memoria con código `BEB-001` mientras el conteo en PostgreSQL permaneció intacto (`pgBefore: 11`, `pgAfter: 11`). |
-| Integridad de esquema PostgreSQL V5 | Consulta `information_schema.tables` vía `psql` en servicio `db` | **30 `BASE TABLE`** y **4 `VIEW`** intactas. |
+| Integridad del esquema PostgreSQL del minimarket | Consulta `information_schema.tables` vía `psql` en servicio `db` | **30 `BASE TABLE`** y **4 `VIEW`** intactas. |
 
 ---
 
