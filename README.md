@@ -232,7 +232,7 @@ Gracias a la arquitectura hexagonal, los casos de uso (`CatalogService`) depende
 - Si vale `memory`, usa `MemoryCatalogRepository` y no escribe en PostgreSQL.
 - Cualquier otro valor detiene el backend con el error `PERSISTENCE inválido`.
 
-`compose.yaml` no define `PERSISTENCE`, por lo que **el backend en Docker Compose usa Prisma y PostgreSQL**. Para ejecutar el servidor en memoria habría que definir `PERSISTENCE=memory` en el entorno del servicio `backend`; esa configuración no viene incluida en el repositorio.
+`compose.yaml` no define `PERSISTENCE`, por lo que **el backend en Docker Compose usa Prisma y PostgreSQL**. Para ejecutar el servidor en memoria habría que definir `PERSISTENCE=memory` en el entorno del servicio `backend`; esta configuración se encuentra disponible en `compose.memory.yaml` para pruebas reproducibles.
 
 **Pruebas y persistencia.** Las pruebas (`auth.test.ts`, `catalog.test.ts` y `http.test.ts`) crean directamente los repositorios en memoria (`MemoryCatalogRepository` y `MemoryUserRepository`), de modo que **no dependen de la variable `PERSISTENCE` ni de PostgreSQL**: ejecutar `docker compose exec -e PERSISTENCE=memory backend npm test` da el mismo resultado que `docker compose exec backend npm test`. Las pruebas automatizadas no cubren los adaptadores Prisma. Para revisar manualmente la conexión Prisma–PostgreSQL existe el script auxiliar `backend/src/scripts-prisma-read.ts`, que cuenta categorías y productos (con el seed inicial deberían ser 5 y 10):
 
@@ -249,6 +249,31 @@ docker compose exec backend npx tsx -e "(async()=>{const m=await import('/app/sr
 # Modo memoria: MemoryCatalogRepository y las 5 categorías definidas en el adaptador
 docker compose exec -e PERSISTENCE=memory backend npx tsx -e "(async()=>{const m=await import('/app/src/config/catalogContainer.ts');const r=m.catalogRepository();console.log(r.constructor.name,(await r.categories()).length)})()"
 ```
+
+### Prueba reproducible con `compose.memory.yaml`
+
+La opción predeterminada utiliza `PrismaCatalogRepository` y PostgreSQL. Para probar temporalmente `MemoryCatalogRepository` sin modificar `compose.yaml` ni el volumen de la base de datos, ejecuta desde la raíz del proyecto:
+
+```bash
+# Cambiar el backend a almacenamiento temporal en memoria
+docker compose -f compose.yaml -f compose.memory.yaml up -d --no-deps --force-recreate backend
+# Confirmar el valor activo
+docker compose exec backend printenv PERSISTENCE
+# Resultado esperado: memory
+```
+
+Abre `http://localhost:5173/login`, inicia sesión con las credenciales de prueba del modo memoria y comprueba el catálogo. Los productos ingresados en este modo se pierden al reiniciar el proceso del backend. No se escriben en PostgreSQL.
+
+Para volver a la configuración normal:
+
+```bash
+docker compose -f compose.yaml up -d --no-deps --force-recreate backend
+docker compose exec backend printenv PERSISTENCE
+# Nota: en la configuración original, la variable puede estar sin definir;
+# el backend usa Prisma por defecto en ese caso.
+```
+
+Al regresar a Prisma, inicia sesión nuevamente si hace falta. Los productos de PostgreSQL permanecen intactos. **No uses `docker compose down -v` para esta prueba.**
 
 ## Limitaciones y funcionalidades no implementadas
 

@@ -1,0 +1,7 @@
+# Configuración complementaria para probar el adaptador en memoria.
+# Uso: docker compose -f compose.yaml -f compose.memory.yaml up -d --no-deps --force-recreate backend
+# No altera el esquema ni el volumen de PostgreSQL.
+services:
+  backend:
+    environment:
+      PERSISTENCE: memory
